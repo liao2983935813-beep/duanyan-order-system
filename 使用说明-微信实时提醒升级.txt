@@ -1,0 +1,25 @@
+DUANYAN 微信客户下单系统 - Server酱实时提醒升级包
+
+本升级包保留原 index.html、原网站页面和 Netlify Forms 表单名称 duanyan-orders。
+新增 Netlify Functions 表单事件处理器：netlify/functions/duanyan-order-notify.mjs
+
+通知流程：
+客户提交 duanyan-orders
+→ Netlify Forms 验证并保存订单
+→ Netlify formSubmitted 事件触发
+→ 函数读取 SERVERCHAN_SENDKEY
+→ Server酱向绑定的微信发送订单提醒
+
+重要：
+1. 不要把 Server酱 SendKey 写入 HTML、JavaScript、ZIP 或聊天。
+2. 在 Netlify 项目 Environment variables 中添加：
+   Key: SERVERCHAN_SENDKEY
+   Value: 你的 SCT... 密钥
+   Scopes 至少包含 Functions（建议仅 Functions）。
+   Context: Production（或按实际部署环境设置）。
+3. 保存变量后必须重新部署，使函数读取新密钥。
+4. 这类事件函数需要通过支持 Netlify Functions 的部署方式发布（例如连接 Git 仓库并触发构建，或使用 Netlify CLI）。
+   仅把 index.html 单独拖入静态手动部署，不足以证明 Functions 已部署。
+5. 发布后，在 Netlify Functions 中确认 duanyan-order-notify 已出现；再提交一笔真实测试订单，确认微信收到提醒。
+6. 事件只在 Netlify 验证表单提交后触发；未验证/被拒绝的提交不会发送提醒。
+7. 本升级包不包含密钥，也不会改变原有表单字段、客户下单页面或二维码。
