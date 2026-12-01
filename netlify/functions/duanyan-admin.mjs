@@ -42,6 +42,17 @@ export default async (req) => {
       return json({ orders: rows });
     } catch (error) { console.error("DUANYAN admin orders query failed", error); return json({ error: "订单数据库暂不可用" }, 503); }
   }
+  if (req.method === "POST" && path === "/api/admin/orders/synced") {
+    let body;
+    try { body = await req.json(); } catch { return json({ error: "Invalid request" }, 400); }
+    const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.map(Number).filter(n => Number.isSafeInteger(n) && n > 0))] : [];
+    if (!ids.length || ids.length > 500) return json({ error: "订单编号列表无效" }, 400);
+    try {
+      const db = getDatabase();
+      for (const id of ids) await db.sql`UPDATE duanyan_orders SET excel_synced_at = NOW() WHERE id = ${id}`;
+      return json({ ok: true, updated: ids.length });
+    } catch (error) { console.error("DUANYAN sync status update failed", error); return json({ error: "同步状态更新失败" }, 503); }
+  }
   return json({ error: "Not found" }, 404);
 };
 export const config = { path: "/api/admin/*" };
