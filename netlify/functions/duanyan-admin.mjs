@@ -15,12 +15,12 @@ function sign(value) {
 function validCookie(req) {
   const raw = (req.headers.get("cookie") || "").split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="));
   if (!raw) return false;
-  const token = decodeURIComponent(raw.slice(COOKIE.length + 1));
+  let token;
+  try { token = decodeURIComponent(raw.slice(COOKIE.length + 1)); } catch { return false; }
   const [payload, signature] = token.split(".");
   if (!payload || !signature) return false;
-  const expected = sign(payload);
   const a = Buffer.from(signature);
-  const b = Buffer.from(expected);
+  const b = Buffer.from(sign(payload));
   if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
@@ -31,12 +31,11 @@ function cookieHeader(value, maxAge) {
   return `${COOKIE}=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 }
 function json(data, status = 200, headers = {}) {
-  return Response.json(data, { status, headers });
+  return Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }
-
 export default async (req) => {
   const url = new URL(req.url);
-  const path = url.pathname.replace(/\\/+$/, "");
+  const path = "/" + url.pathname.split("/").filter(Boolean).join("/");
   if (req.method === "POST" && path === "/api/admin/login") {
     let body;
     try { body = await req.json(); } catch { return json({ error: "Invalid request" }, 400); }
@@ -44,27 +43,25 @@ export default async (req) => {
     const expected = secret();
     const a = Buffer.from(supplied);
     const b = Buffer.from(expected);
-    const ok = a.length === b.length && timingSafeEqual(a, b);
-    if (!ok) return json({ error: "密码不正确" }, 401);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return json({ error: "密码不正确" }, 401);
     const payload = Buffer.from(JSON.stringify({ exp: Date.now() + MAX_AGE * 1000 })).toString("base64url");
     const token = payload + "." + sign(payload);
-    return json({ ok: true }, 200, { "Set-Cookie": cookieHeader(token, MAX_AGE), "Cache-Control": "no-store" });
+    return json({ ok: true }, 200, { "Set-Cookie": cookieHeader(token, MAX_AGE) });
   }
   if (req.method === "POST" && path === "/api/admin/logout") {
-    return json({ ok: true }, 200, { "Set-Cookie": cookieHeader("", 0), "Cache-Control": "no-store" });
+    return json({ ok: true }, 200, { "Set-Cookie": cookieHeader("", 0) });
   }
-  if (!validCookie(req)) return json({ error: "请先登录" }, 401, { "Cache-Control": "no-store" });
+  if (!validCookie(req)) return json({ error: "请先登录" }, 401);
   if (req.method === "GET" && path === "/api/admin/orders") {
     try {
       const db = getDatabase();
       const rows = await db.sql`SELECT order_number, submitted_at, wechat_name, contact_name, phone, project_location, notes, order_items, excel_synced_at FROM duanyan_orders ORDER BY submitted_at DESC LIMIT 500`;
-      return json({ orders: rows }, 200, { "Cache-Control": "no-store" });
+      return json({ orders: rows });
     } catch (error) {
       console.error("DUANYAN admin orders query failed", error);
-      return json({ error: "订单数据库暂不可用" }, 503, { "Cache-Control": "no-store" });
+      return json({ error: "订单数据库暂不可用" }, 503);
     }
   }
   return json({ error: "Not found" }, 404);
 };
-
 export const config = { path: "/api/admin/*" };
