@@ -41,10 +41,10 @@ export default async (req) => {
       const latest = url.searchParams.get("latest") === "1";
       const afterId = Math.max(0, Number(url.searchParams.get("after_id") || 0) || 0);
       const rows = pending
-        ? await db.sql`SELECT id, order_number, submitted_at, wechat_name, contact_name, phone, project_location, notes, order_items, excel_synced_at FROM duanyan_orders WHERE excel_synced_at IS NULL ORDER BY id ASC LIMIT 500`
+        ? await db.sql`SELECT id, order_number, submitted_at, wechat_name, contact_name, phone, project_location, notes, order_items, order_items_json, excel_synced_at FROM duanyan_orders WHERE excel_synced_at IS NULL ORDER BY id ASC LIMIT 500`
         : latest
-          ? await db.sql`SELECT id, order_number, submitted_at, wechat_name, contact_name, phone, project_location, notes, order_items, excel_synced_at FROM duanyan_orders ORDER BY id DESC LIMIT 500`
-          : await db.sql`SELECT id, order_number, submitted_at, wechat_name, contact_name, phone, project_location, notes, order_items, excel_synced_at FROM duanyan_orders WHERE id > ${afterId} ORDER BY id ASC LIMIT 500`;
+          ? await db.sql`SELECT id, order_number, submitted_at, wechat_name, contact_name, phone, project_location, notes, order_items, order_items_json, excel_synced_at FROM duanyan_orders ORDER BY id DESC LIMIT 500`
+          : await db.sql`SELECT id, order_number, submitted_at, wechat_name, contact_name, phone, project_location, notes, order_items, order_items_json, excel_synced_at FROM duanyan_orders WHERE id > ${afterId} ORDER BY id ASC LIMIT 500`;
       return json({ orders: rows });
     } catch (error) { console.error("DUANYAN admin orders query failed", error); return json({ error: "订单数据库暂不可用" }, 503); }
   }
