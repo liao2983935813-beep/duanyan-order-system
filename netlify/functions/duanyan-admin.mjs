@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getDatabase } from "@netlify/database";
+const db = getDatabase();
 const COOKIE = "duanyan_admin";
 const MAX_AGE = 8 * 60 * 60;
 function secret() {
@@ -36,7 +37,6 @@ export default async (req) => {
   if (!validCookie(req)) return json({ error: "请先登录" }, 401);
   if (req.method === "GET" && path === "/api/admin/orders") {
     try {
-      const db = getDatabase();
       const pending = url.searchParams.get("pending") === "1";
       const latest = url.searchParams.get("latest") === "1";
       const afterId = Math.max(0, Number(url.searchParams.get("after_id") || 0) || 0);
@@ -54,7 +54,6 @@ export default async (req) => {
     const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.map(Number).filter(n => Number.isSafeInteger(n) && n > 0))] : [];
     if (!ids.length || ids.length > 500) return json({ error: "订单编号列表无效" }, 400);
     try {
-      const db = getDatabase();
       for (const id of ids) await db.sql`UPDATE duanyan_orders SET excel_synced_at = NOW() WHERE id = ${id}`;
       return json({ ok: true, updated: ids.length });
     } catch (error) { console.error("DUANYAN sync status update failed", error); return json({ error: "同步状态更新失败" }, 503); }
