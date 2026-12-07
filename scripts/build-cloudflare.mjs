@@ -1,5 +1,8 @@
 import { mkdir, copyFile } from "node:fs/promises";
 
 await mkdir("dist", { recursive: true });
-await copyFile("index.html", "dist/index.html");
-console.log("Built DUANYAN static catalogue into dist/");
+await Promise.all([
+  copyFile("index.html", "dist/index.html"),
+  copyFile("admin.html", "dist/admin.html")
+]);
+console.log("Built DUANYAN catalogue and admin page into dist/");
